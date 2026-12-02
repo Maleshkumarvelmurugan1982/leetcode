@@ -1,93 +1,151 @@
-import java.util.*;
+import java.util.Arrays;
 class Solution {
-    class F {
-        int[] c;
-        long[] s;
-        int n, h;
-        long g;
-        F(int n) {
-            this.n = n;
-            c = new int[n + 1];
-            s = new long[n + 1];
+    private int[] maxHeap;
+    private int maxSz;
+    private int[] minHeap;
+    private int minSz;
+    public long minOperations(int[] nums, int x, int k) {
+        if (k == 0 || x <= 1) return 0; 
+        int n = nums.length;
+        maxHeap = new int[n];
+        minHeap = new int[n];
+        maxSz = 0;
+        minSz = 0;
+        boolean[] inLower = new boolean[n];
+        int lowerActive = 0, upperActive = 0;
+        long lowerSum = 0, upperSum = 0;
+        long[][] dp = new long[x][k + 1];
+        long INF = Long.MAX_VALUE / 2; 
+        for (int i = 0; i < x; i++) {
+            Arrays.fill(dp[i], INF);
+            dp[i][0] = 0;
         }
-        void u(int i, int v, int d) {
-            for (; i <= n; i += i & -i) {
-                c[i] += d;
-                s[i] += (long) v * d;
+        for (int i = 0; i < n; i++) {
+            cleanMax(nums, i - x);
+            if (lowerActive == 0 || nums[i] <= nums[maxHeap[0]]) {
+                pushMax(nums, i);
+                inLower[i] = true;
+                lowerSum += nums[i];
+                lowerActive++;
+            } else {
+                pushMin(nums, i);
+                inLower[i] = false;
+                upperSum += nums[i];
+                upperActive++;
             }
-        }
-        int kth(int k) {
-            int p = 0;
-            for (int b = Integer.highestOneBit(n); b > 0; b >>= 1) {
-                int q = p + b;
-                if (q <= n && c[q] < k) {
-                    p = q;
-                    k -= c[q];
+            if (i >= x) {
+                int out = i - x;
+                if (inLower[out]) {
+                    lowerSum -= nums[out];
+                    lowerActive--;
+                } else {
+                    upperSum -= nums[out];
+                    upperActive--;
                 }
             }
-            return p + 1;
-        }
-        void q(int i) {
-            h = 0;
-            g = 0;
-            for (; i > 0; i -= i & -i) {
-                h += c[i];
-                g += s[i];
+            int sz = Math.min(i + 1, x);
+            int targetLower = (sz + 1) / 2;            
+            while (lowerActive > targetLower) {
+                cleanMax(nums, i - x);
+                int idx = popMax(nums);
+                inLower[idx] = false;
+                lowerSum -= nums[idx];
+                lowerActive--;
+                
+                pushMin(nums, idx);
+                upperSum += nums[idx];
+                upperActive++;
             }
+            while (lowerActive < targetLower && upperActive > 0) {
+                cleanMin(nums, i - x);
+                int idx = popMin(nums);
+                inLower[idx] = true;
+                upperSum -= nums[idx];
+                upperActive--;
+                
+                pushMax(nums, idx);
+                lowerSum += nums[idx];
+                lowerActive++;
+            }
+            if (i >= x - 1) {
+                cleanMax(nums, i - x);
+                long median = nums[maxHeap[0]];
+                long cost = (x % 2 == 1) ? (upperSum - lowerSum + median) : (upperSum - lowerSum);
+                int len = i + 1;
+                int curr = len % x;
+                int prev = (len - 1) % x;
+                for (int j = k; j >= 1; j--) {
+                    long skip = dp[prev][j];
+                    long take = dp[curr][j - 1] + cost;
+                    dp[curr][j] = skip < take ? skip : take;
+                }
+            }
+        }
+
+        return dp[n % x][k];
+    }
+    private void pushMax(int[] nums, int idx) {
+        int curr = maxSz++;
+        while (curr > 0) {
+            int p = (curr - 1) >> 1;
+            if (nums[maxHeap[p]] >= nums[idx]) break;
+            maxHeap[curr] = maxHeap[p];
+            curr = p;
+        }
+        maxHeap[curr] = idx;
+    }
+    private int popMax(int[] nums) {
+        int res = maxHeap[0];
+        int idx = maxHeap[--maxSz];
+        int curr = 0;
+        while ((curr << 1) + 1 < maxSz) {
+            int child = (curr << 1) + 1;
+            int right = child + 1;
+            if (right < maxSz && nums[maxHeap[right]] > nums[maxHeap[child]]) {
+                child = right;
+            }
+            if (nums[idx] >= nums[maxHeap[child]]) break;
+            maxHeap[curr] = maxHeap[child];
+            curr = child;
+        }
+        maxHeap[curr] = idx;
+        return res;
+    }
+    private void cleanMax(int[] nums, int limitIdx) {
+        while (maxSz > 0 && maxHeap[0] <= limitIdx) {
+            popMax(nums);
         }
     }
-    public long minOperations(int[] nums, int x, int k) {
-        int n = nums.length;
-        int[] a = nums.clone();
-        Arrays.sort(a);
-        int m = 0;
-        for (int i = 0; i < n; i++) {
-            if (m == 0 || a[i] != a[m - 1]) {
-                a[m++] = a[i];
-            }
+    private void pushMin(int[] nums, int idx) {
+        int curr = minSz++;
+        while (curr > 0) {
+            int p = (curr - 1) >> 1;
+            if (nums[minHeap[p]] <= nums[idx]) break;
+            minHeap[curr] = minHeap[p];
+            curr = p;
         }
-        F f = new F(m);
-        long z = 0;
-        for (int i = 0; i < x; i++) {
-            int v = nums[i];
-            f.u(Arrays.binarySearch(a, 0, m, v) + 1, v, 1);
-            z += v;
-        }
-        int r = x + 1;
-        long inf = Long.MAX_VALUE / 4;
-        long[] d = new long[(k + 1) * r];
-        Arrays.fill(d, inf);
-        Arrays.fill(d, 0, r, 0L);
-        for (int i = 1; i <= n; i++) {
-            long e = 0;
-            if (i >= x) {
-                if (i > x) {
-                    int v = nums[i - x - 1];
-                    int y = nums[i - 1];
-                    f.u(Arrays.binarySearch(a, 0, m, v) + 1, v, -1);
-                    f.u(Arrays.binarySearch(a, 0, m, y) + 1, y, 1);
-                    z += (long) y - v;
-                }
-                int t = f.kth((x + 1) / 2);
-                f.q(t);
-                long v = a[t - 1];
-                e = v * f.h - f.g + z - f.g
-                        - v * (x - f.h);
+        minHeap[curr] = idx;
+    }
+    private int popMin(int[] nums) {
+        int res = minHeap[0];
+        int idx = minHeap[--minSz];
+        int curr = 0;
+        while ((curr << 1) + 1 < minSz) {
+            int child = (curr << 1) + 1;
+            int right = child + 1;
+            if (right < minSz && nums[minHeap[right]] < nums[minHeap[child]]) {
+                child = right;
             }
-            int c = i % r;
-            int p = (i - 1) % r;
-            for (int j = k; j >= 1; j--) {
-                long v = d[j * r + p];
-                if (i >= x) {
-                    int s = (i - x) % r;
-                    long u = j == 1 ? 0 : d[(j - 1) * r + s];
-                    if (u < inf) {
-                        v = Math.min(v, u + e);
-                    }
-                }
-                d[j * r + c] = v;
-            }
+            if (nums[idx] <= nums[minHeap[child]]) break;
+            minHeap[curr] = minHeap[child];
+            curr = child;
         }
-        return d[k * r + n % r];
+        minHeap[curr] = idx;
+        return res;
+    }
+    private void cleanMin(int[] nums, int limitIdx) {
+        while (minSz > 0 && minHeap[0] <= limitIdx) {
+            popMin(nums);
+        }
     }
 }
