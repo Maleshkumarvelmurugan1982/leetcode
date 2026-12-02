@@ -1,0 +1,1 @@
+<h2>minimum-operations-to-make-elements-within-k-subarrays-equal Notes</h2><hr>[ Time taken: 2hrs 3m 36s ]
