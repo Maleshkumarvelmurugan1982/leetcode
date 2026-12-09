@@ -1,21 +1,21 @@
 class Solution {
     public boolean matchReplacement(String s, String sub, char[][] mappings) {
-        boolean[][] canMap = new boolean[128][128];
-        for (char[] m : mappings) {
-            canMap[m[0]][m[1]] = true;
+        boolean[][] allowed = new boolean[128][128];
+        for (char[] mapping : mappings) {
+            allowed[mapping[0]][mapping[1]] = true;
         }
-        int n = s.length(), m = sub.length();
-        for (int i = 0; i + m <= n; i++) {
-            boolean ok = true;
-            for (int j = 0; j < m; j++) {
-                char a = sub.charAt(j);
-                char b = s.charAt(i + j);
-                if (a != b && !canMap[a][b]) {
-                    ok = false;
-                    break;
+        char[] text = s.toCharArray();
+        char[] pattern = sub.toCharArray();
+        window:
+        for (int start = 0; start + pattern.length <= text.length; start++) {
+            for (int i = 0; i < pattern.length; i++) {
+                char original = pattern[i];
+                char actual = text[start + i];
+                if (original != actual && !allowed[original][actual]) {
+                    continue window;
                 }
             }
-            if (ok) return true;
+            return true;
         }
         return false;
     }
